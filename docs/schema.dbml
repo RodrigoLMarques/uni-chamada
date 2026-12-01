@@ -1,16 +1,15 @@
 Project unichamada {
   database_type: 'PostgreSQL'
-  Note: 'Schema MVP. Fonte da verdade continua sendo backend/prisma/schema.prisma.'
 }
 
-Table app_user {
+Table users {
   id text [pk, note: 'cuid2, 24 chars alfanumericos']
   email text [not null, unique]
   name text [not null]
   password_hash text [not null]
   created_at timestamptz [not null, default: `now()`]
 
-  Note: 'Professor (teacher no codigo). "user" e reservada no Postgres, a tabela se chama "users".'
+  Note: 'Professor (teacher no codigo). A tabela se chama "users" porque "user" e reservada no Postgres.'
 }
 
 Table student {
@@ -18,7 +17,8 @@ Table student {
   ra text [not null, unique]
   name text [not null]
   email text
-  photo_url text
+  photo_url text [note: 'url externa; usada quando a foto nao esta no storage proprio']
+  photo_key text [note: 'chave no storage S3; a API devolve url pre-assinada a partir dela']
   entry_year int [note: 'ano de ingresso na faculdade']
 
   Note: 'Aluno nao faz login; identificado pelo RA. Um RA = uma pessoa. Email, foto e ano de ingresso sao opcionais.'
@@ -26,11 +26,12 @@ Table student {
 
 Table course {
   id text [pk, note: 'cuid2, 24 chars alfanumericos']
-  teacher_id text [not null, ref: > app_user.id]
+  teacher_id text [not null, ref: > users.id]
   code text [not null]
   name text [not null]
   term text [not null, note: 'ex.: 2026.2']
   period text [not null, note: 'CHECK: FULL_TIME | EVENING']
+  institution text [not null, default: 'OTHER', note: 'CHECK: UNIFESP | OTHER; define se a matricula busca os dados do aluno na API da Unifesp']
 
   indexes {
     (teacher_id, code, term, period) [unique]
@@ -82,7 +83,7 @@ Table class_session {
     (course_id, starts_at) [unique]
   }
 
-  Note: 'O QR e stateless: HMAC(class_session_id + janela de 3s + secret). Nao ha tabela de token. O status (SCHEDULED/OPEN/CLOSED/CONFIRMED) e derivado dos timestamps, nao e coluna.'
+  Note: 'O QR e stateless: HMAC(class_session_id + janela de QR_WINDOW_SECONDS + secret). Nao ha tabela de token. O status (SCHEDULED/OPEN/CLOSED/CONFIRMED) e derivado dos timestamps, nao e coluna.'
 }
 
 Table attendance {
